@@ -1,19 +1,15 @@
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useScroll,
-  useTransform,
-} from 'framer-motion';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { AnimatePresence, motion, useInView } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   Check,
+  Globe,
+  Layers,
   Pause,
   Play,
   RotateCcw,
+  ShieldCheck,
   SkipForward,
   Zap,
 } from 'lucide-react';
@@ -23,51 +19,62 @@ import type { CloudState, PhaseName } from './failoverDemo';
 import { EXPO_EASE } from '../../components/motionTokens';
 import './HeroDeployment.css';
 
-const providers = [
+const pipelineSteps: {
+  num: string;
+  title: string;
+  detail: string;
+  jumpPhase: PhaseName;
+  icon: ComponentType<{ className?: string }>;
+}[] = [
   {
-    id: 'aws',
-    name: 'AWS ECS',
-    subtitle: 'Fargate · Application LB',
-    region: 'ap-south-1',
-    dns: 'CNAME -> ALB',
-    icon: FaAws,
+    num: '01',
+    title: 'Detect Outage',
+    detail: 'Health probe flags AWS offline',
+    jumpPhase: 'AWS_FAILURE',
+    icon: Zap,
   },
   {
-    id: 'gcp',
-    name: 'Google Cloud Run',
-    subtitle: 'Serverless · Global LB',
-    region: 'asia-south1',
-    dns: 'A Record -> Anycast IP',
-    icon: FaGoogle,
+    num: '02',
+    title: 'Select Standby Cloud',
+    detail: 'Picks healthy Google Cloud Run',
+    jumpPhase: 'FAILOVER_TO_GCP',
+    icon: Layers,
   },
-] as const;
-
-const stateCopy: Record<CloudState, { badge: string; headline: string }> = {
-  primary: { badge: 'PRIMARY · LIVE', headline: 'Serving 100% production traffic' },
-  standby: { badge: 'STANDBY · READY', headline: 'Container image synced & pre-warmed' },
-  outage: { badge: 'UNREACHABLE', headline: 'Health checks failed · isolated' },
-  starting: { badge: 'PROVISIONING', headline: 'Pulling synced image & booting' },
-  healthy: { badge: 'HEALTHY · VERIFIED', headline: 'HTTP 200 ready for DNS switch' },
-};
-
-const timelineSteps: { label: string; jumpPhase: PhaseName }[] = [
-  { label: 'Detect Outage', jumpPhase: 'AWS_FAILURE' },
-  { label: 'Select Cloud', jumpPhase: 'FAILOVER_TO_GCP' },
-  { label: 'Deploy Image', jumpPhase: 'GCP_STARTING' },
-  { label: 'Switch DNS', jumpPhase: 'RUNNING_GCP' },
+  {
+    num: '03',
+    title: 'Boot Synced Image',
+    detail: 'Starts container without rebuilding',
+    jumpPhase: 'GCP_STARTING',
+    icon: FaDocker,
+  },
+  {
+    num: '04',
+    title: 'Switch Cloudflare DNS',
+    detail: 'Routes domain to live Global IP',
+    jumpPhase: 'RUNNING_GCP',
+    icon: Globe,
+  },
 ];
 
 const storyHeadlines: Record<PhaseName, string> = {
-  NORMAL_AWS: 'Traffic runs live on AWS ECS.',
-  AWS_FAILURE: 'Primary AWS health check drops.',
-  DETECTING_AWS_FAILURE: 'Selecting healthy standby cloud.',
-  FAILOVER_TO_GCP: 'Syncing container to Cloud Run.',
-  GCP_STARTING: 'Provisioning Google Cloud service.',
-  GCP_HEALTHY: 'Cloud Run passes HTTP 200 probe.',
-  REDIRECTING_TO_GCP: 'Shifting Cloudflare DNS route.',
-  RUNNING_GCP: 'Traffic live on Google Cloud Run.',
-  MONITORING_GCP: 'Zero downtime across cloud failover.',
-  RESET: 'Resetting two-cloud topology.',
+  NORMAL_AWS: 'Traffic running live on AWS ECS Fargate',
+  AWS_FAILURE: 'Primary AWS outage detected automatically',
+  DETECTING_AWS_FAILURE: 'Isolating AWS & preparing standby cloud',
+  FAILOVER_TO_GCP: 'Syncing container image to Google Cloud Run',
+  GCP_STARTING: 'Starting Cloud Run service & Load Balancer',
+  GCP_HEALTHY: 'Google Cloud Run passed HTTP 200 check',
+  REDIRECTING_TO_GCP: 'Cloudflare switching live DNS target',
+  RUNNING_GCP: 'Failover complete — serving from Google Cloud',
+  MONITORING_GCP: 'Zero downtime across cloud failover',
+  RESET: 'Restarting live failover walkthrough',
+};
+
+const stateLabel: Record<CloudState, string> = {
+  primary: 'ACTIVE · 100%',
+  standby: 'STANDBY READY',
+  outage: 'OUTAGE',
+  starting: 'STARTING...',
+  healthy: 'READY · 200 OK',
 };
 
 function subscribeReducedMotion(onChange: () => void) {
@@ -88,13 +95,6 @@ export default function HeroDeployment() {
   const stopped = demo.paused || !!reducedMotion || !visible || !pageVisible;
   const clock = useRef({ key: '', remaining: 0 });
 
-  const { scrollYProgress } = useScroll({
-    target: container,
-    offset: ['start 92%', 'start 35%'],
-  });
-  const cardScale = useTransform(scrollYProgress, [0, 1], [0.95, 1]);
-  const cardY = useTransform(scrollYProgress, [0, 1], [28, 0]);
-
   useEffect(() => {
     const onVisibility = () => setPageVisible(!document.hidden);
     document.addEventListener('visibilitychange', onVisibility);
@@ -113,250 +113,306 @@ export default function HeroDeployment() {
     };
   }, [demo.phase, demo.replay, phase.duration, stopped]);
 
-  const easeTransition = { duration: reducedMotion ? 0 : 0.35, ease: EXPO_EASE };
-  const routeBadge =
-    phase.active === 'gcp'
-      ? 'Google Cloud Run · 100% Traffic'
-      : phase.active === 'aws'
-        ? 'AWS ECS Fargate · 100% Traffic'
-        : 'Failover Cutover in Progress';
+  const easeTransition = { duration: reducedMotion ? 0 : 0.3, ease: EXPO_EASE };
+  const awsState = providerState(demo.phase, 'aws');
+  const gcpState = providerState(demo.phase, 'gcp');
+  const activeStepIndex = phase.step;
+  const awsTrafficPct = phase.active === 'aws' ? 100 : 0;
+  const gcpTrafficPct = phase.active === 'gcp' ? 100 : 0;
 
   return (
-    <motion.div
+    <div
       ref={container}
-      style={reducedMotion ? undefined : { scale: cardScale, y: cardY }}
-      className={`failover-demo df-showcase-deck ${stopped ? 'is-paused' : ''}`}
+      className={`failover-demo df-bento-shell ${stopped ? 'is-paused' : ''}`}
       data-phase={demo.phase}
       role="group"
-      aria-label="Interactive two-cloud failover showcase"
+      aria-label="Interactive two-cloud failover walkthrough"
     >
-      <div className="df-deck-dotgrid" aria-hidden="true" />
-
-      {/* Top Bold Editorial Story Bar */}
-      <div className="df-deck-head">
-        <div className="df-deck-story">
-          <div className="df-deck-chips">
-            <span className="df-deck-artifact-pill">
-              <FaDocker />
-              <span>my-app:latest</span>
-            </span>
-            <span className={`df-deck-phase-pill tone-${phase.tone}`}>
-              <span className="df-deck-phase-dot" />
-              <span>{phase.router}</span>
-            </span>
+      {/* TILE 1 (Top-Left Wide): Clear Visual Flow — Domain -> Control Plane -> AWS / GCP */}
+      <section className="df-bento-cell df-bento-hero-cell">
+        <div className="df-bento-topbar">
+          <div className={`df-bento-live-tag tone-${phase.tone}`}>
+            <span className={`df-bento-dot is-${phase.tone}`} />
+            <span>{phase.router}</span>
           </div>
 
+          <div className="df-bento-controls">
+            {demo.phase === 'NORMAL_AWS' && !reducedMotion && (
+              <button
+                type="button"
+                className="failover-button is-pill"
+                onClick={() => dispatch({ type: 'NEXT' })}
+              >
+                <Zap size={12} />
+                <span>Simulate outage</span>
+              </button>
+            )}
+            {reducedMotion ? (
+              <button
+                type="button"
+                className="failover-button"
+                onClick={() => dispatch({ type: 'NEXT' })}
+                aria-label="Next demo step"
+              >
+                <SkipForward size={12} />
+                <span>Next step</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="failover-button"
+                onClick={() => dispatch({ type: 'TOGGLE_PAUSE' })}
+                aria-label={demo.paused ? 'Resume demo' : 'Pause demo'}
+              >
+                {demo.paused ? <Play size={12} /> : <Pause size={12} />}
+                <span>{demo.paused ? 'Resume' : 'Pause'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="failover-button is-icon"
+              onClick={() => dispatch({ type: 'REPLAY' })}
+              aria-label="Replay demo"
+              title="Replay"
+            >
+              <RotateCcw size={12} />
+            </button>
+          </div>
+        </div>
+
+        {/* Spacious Dual-Cloud Router Canvas */}
+        <div className="df-router-canvas">
+          {/* Source & Edge Strip */}
+          <div className="df-router-edge-bar">
+            <div className="df-router-edge-item">
+              <FaDocker className="df-edge-docker" />
+              <span>my-app:latest</span>
+            </div>
+            <div className="df-router-beam" aria-hidden="true">
+              <span />
+            </div>
+            <div className="df-router-edge-item">
+              <Globe size={14} className="df-edge-globe" />
+              <span>app.deployforge.online</span>
+            </div>
+          </div>
+
+          {/* Two Generous Non-Wrapping Cloud Target Cards */}
+          <div className="df-router-cards">
+            <div
+              className={`failover-provider df-target-card is-${awsState}`}
+              data-cloud="aws"
+              data-status={awsState}
+            >
+              {phase.active === 'aws' && (
+                <motion.span
+                  layoutId="df-router-active-ring"
+                  className="df-target-active-ring"
+                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                  aria-hidden="true"
+                />
+              )}
+              <div className="df-target-top">
+                <span className="df-target-icon-box">
+                  <FaAws className="df-cloud-logo-aws" />
+                </span>
+                <span className="df-cloud-item-badge">
+                  {awsState === 'outage' ? <AlertTriangle size={11} /> : <Check size={11} />}
+                  <span>{stateLabel[awsState]}</span>
+                </span>
+              </div>
+              <div className="df-target-body">
+                <strong>AWS ECS Fargate</strong>
+                <small>ap-south-1 · Application LB</small>
+              </div>
+            </div>
+
+            <div
+              className={`failover-provider df-target-card is-${gcpState}`}
+              data-cloud="gcp"
+              data-status={gcpState}
+            >
+              {phase.active === 'gcp' && (
+                <motion.span
+                  layoutId="df-router-active-ring"
+                  className="df-target-active-ring"
+                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                  aria-hidden="true"
+                />
+              )}
+              <div className="df-target-top">
+                <span className="df-target-icon-box">
+                  <FaGoogle className="df-cloud-logo-gcp" />
+                </span>
+                <span className="df-cloud-item-badge">
+                  {gcpState === 'primary' || gcpState === 'healthy' ? (
+                    <Check size={11} />
+                  ) : (
+                    <Activity size={11} />
+                  )}
+                  <span>{stateLabel[gcpState]}</span>
+                </span>
+              </div>
+              <div className="df-target-body">
+                <strong>Google Cloud Run</strong>
+                <small>asia-south1 · Global LB</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="df-bento-cell-copy">
           <AnimatePresence mode="wait">
             <motion.h3
               key={demo.phase}
-              className="df-deck-headline"
-              initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 10 }}
+              initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -8 }}
+              exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -6 }}
               transition={easeTransition}
             >
               {storyHeadlines[demo.phase]}
             </motion.h3>
           </AnimatePresence>
+          <p>{phase.notice} · Watch live traffic cut over between AWS and Google Cloud.</p>
+        </div>
+      </section>
 
-          <p className="df-deck-subline">{phase.notice}</p>
+      {/* TILE 2 (Right Tall): Clear Vertical Timeline Rail (Click any step to inspect) */}
+      <section className="df-bento-cell df-bento-steps-cell">
+        <div className="df-steps-header">
+          <span className="df-cell-kicker">HOW FAILOVER WORKS</span>
+          <span className="df-cell-hint">Click any step</span>
         </div>
 
-        <div className="df-deck-btn-group">
-          {demo.phase === 'NORMAL_AWS' && !reducedMotion && (
-            <button
-              type="button"
-              className="df-deck-pill-cta"
-              onClick={() => dispatch({ type: 'NEXT' })}
-            >
-              <Zap size={14} />
-              <span>Simulate outage</span>
-            </button>
-          )}
-
-          {reducedMotion ? (
-            <button
-              type="button"
-              className="failover-button"
-              onClick={() => dispatch({ type: 'NEXT' })}
-              aria-label="Next demo step"
-            >
-              <SkipForward size={14} />
-              <span>Next step</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="failover-button"
-              onClick={() => dispatch({ type: 'TOGGLE_PAUSE' })}
-              aria-label={demo.paused ? 'Resume demo' : 'Pause demo'}
-            >
-              {demo.paused ? <Play size={14} /> : <Pause size={14} />}
-              <span>{demo.paused ? 'Resume' : 'Pause'}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="failover-button is-icon"
-            onClick={() => dispatch({ type: 'REPLAY' })}
-            aria-label="Replay demo"
-            title="Replay failover"
-          >
-            <RotateCcw size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* Animated Live DNS Route Bridge */}
-      <div className="df-route-bridge">
-        <div className="df-route-domain">
-          <small>EDGE DOMAIN</small>
-          <strong>app.deployforge.online</strong>
-        </div>
-
-        <div className="df-route-track" aria-hidden="true">
-          <div className="df-route-line" />
-          <motion.div
-            className={`df-route-pulse ${phase.active === 'gcp' ? 'is-gcp' : phase.active === 'aws' ? 'is-aws' : 'is-switching'}`}
-            animate={{
-              x: phase.active === 'gcp' ? '100%' : phase.active === 'aws' ? '0%' : '50%',
-            }}
-            transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-          >
-            <ArrowRight size={13} />
-          </motion.div>
-        </div>
-
-        <div className={`df-route-target tone-${phase.tone}`}>
-          <small>ACTIVE TARGET</small>
-          <strong>{routeBadge}</strong>
-        </div>
-      </div>
-
-      {/* Giant Two-Cloud Showcase Cards */}
-      <div className="df-cloud-stage">
-        {providers.map(({ id, name, subtitle, region, dns, icon: Logo }) => {
-          const state = providerState(demo.phase, id);
-          const copy = stateCopy[state];
-          const isServing = phase.active === id;
-          const justFailed = demo.phase === 'AWS_FAILURE' && id === 'aws';
-
-          return (
+        <ol className="df-vertical-steps" aria-label="Failover progression steps">
+          <div className="df-vertical-rail" aria-hidden="true">
             <motion.div
-              key={id}
-              data-cloud={id}
-              data-status={state}
-              className={`failover-provider df-cloud-showcase is-${state} ${justFailed ? 'outage-pulse' : ''}`}
+              className="df-vertical-rail-fill"
               animate={{
-                scale: isServing && !reducedMotion ? 1.01 : state === 'outage' ? 0.985 : 1,
+                scaleY:
+                  demo.phase === 'RUNNING_GCP' || demo.phase === 'MONITORING_GCP'
+                    ? 1
+                    : activeStepIndex < 0
+                      ? 0
+                      : (activeStepIndex + 1) / 4,
               }}
-              transition={easeTransition}
-            >
-              {isServing && (
-                <motion.div
-                  layoutId="df-active-cloud-halo"
-                  className="df-cloud-active-halo"
-                  transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-                  aria-hidden="true"
-                />
-              )}
+              transition={{ duration: reducedMotion ? 0 : 0.45, ease: EXPO_EASE }}
+            />
+          </div>
 
-              <div className="df-cloud-showcase-top">
-                <div className={`df-cloud-emblem logo-${id}`}>
-                  <Logo />
-                </div>
-
-                <span className="df-cloud-state-pill">
-                  {state === 'outage' ? (
-                    <AlertTriangle size={12} />
-                  ) : state === 'primary' || state === 'healthy' ? (
-                    <Check size={12} />
-                  ) : (
-                    <Activity size={12} />
-                  )}
-                  <span>{copy.badge}</span>
-                </span>
-              </div>
-
-              <div className="df-cloud-showcase-body">
-                <h4>{name}</h4>
-                <span className="df-cloud-sub">{subtitle}</span>
-
-                <AnimatePresence mode="wait">
-                  <motion.p
-                    key={copy.headline}
-                    initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -6 }}
-                    transition={easeTransition}
-                    className="df-cloud-live-msg"
-                  >
-                    {copy.headline}
-                  </motion.p>
-                </AnimatePresence>
-              </div>
-
-              <div className="df-cloud-showcase-foot">
-                <span>Region · {region}</span>
-                <span>{dns}</span>
-              </div>
-
-              {state === 'starting' && (
-                <motion.div
-                  className="df-cloud-boot-bar"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: reducedMotion ? 0 : 1.35, ease: 'easeInOut' }}
-                />
-              )}
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* Interactive 4-Step Kinetic Selector Bar */}
-      <ol className="df-stage-steps" aria-label="Failover progression steps">
-        {timelineSteps.map((stepItem, index) => {
-          const done =
-            phase.step > index ||
-            (demo.phase === 'RUNNING_GCP' && index === 3) ||
-            demo.phase === 'MONITORING_GCP';
-          const current = phase.step === index && !done;
-
-          return (
-            <li
-              key={stepItem.label}
-              className={`failover-step df-stage-step ${done ? 'is-complete' : ''} ${current ? 'is-current' : ''}`}
-              aria-current={current ? 'step' : undefined}
-            >
-              <button
-                type="button"
-                className="df-stage-step-btn"
-                onClick={() => dispatch({ type: 'JUMP', phase: stepItem.jumpPhase })}
+          {pipelineSteps.map((step, index) => {
+            const Icon = step.icon;
+            const isDone =
+              activeStepIndex > index ||
+              demo.phase === 'RUNNING_GCP' ||
+              demo.phase === 'MONITORING_GCP';
+            const isCurrent = activeStepIndex === index && !isDone;
+            return (
+              <li
+                key={step.num}
+                className={`failover-step df-vstep ${isDone ? 'is-complete' : ''} ${isCurrent ? 'is-current' : ''}`}
+                aria-current={isCurrent ? 'step' : undefined}
               >
-                {current && (
-                  <motion.span
-                    layoutId="df-stage-step-bg"
-                    className="df-stage-step-bg"
-                    transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="df-stage-step-num">0{index + 1}</span>
-                <span className="df-stage-step-name">{stepItem.label}</span>
-              </button>
-              <div className="df-stage-step-line">
-                <motion.span
-                  initial={false}
-                  animate={{ scaleX: done ? 1 : current ? 0.65 : 0 }}
-                  transition={easeTransition}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </motion.div>
+                <span className="df-vstep-dot">
+                  {isDone ? <Check size={11} /> : <span>{step.num}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="df-vstep-card"
+                  onClick={() => dispatch({ type: 'JUMP', phase: step.jumpPhase })}
+                >
+                  <div className="df-vstep-title">
+                    <Icon className="df-vstep-icon" />
+                    <strong>{step.title}</strong>
+                  </div>
+                  <small>{step.detail}</small>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="df-bento-cell-copy">
+          <h3>Zero manual intervention</h3>
+          <p>Automatic detection, image sync, and DNS failover in one workflow.</p>
+        </div>
+      </section>
+
+      {/* TILE 3 (Bottom-Left): Crystal-Clear Live Traffic Split Meter */}
+      <section className="df-bento-cell df-bento-split-cell">
+        <span className="df-cell-kicker">LIVE TRAFFIC DISTRIBUTION</span>
+
+        <div className="df-split-meters">
+          <div className="df-split-row">
+            <div className="df-split-label">
+              <span>AWS ECS (Primary)</span>
+              <strong className={awsState === 'outage' ? 'is-down' : ''}>
+                {awsState === 'outage' ? '0% · Offline' : `${awsTrafficPct}%`}
+              </strong>
+            </div>
+            <div className="df-split-track">
+              <motion.span
+                className={`df-split-fill ${awsState === 'outage' ? 'is-down' : ''}`}
+                animate={{ scaleX: awsTrafficPct / 100 }}
+                transition={{ duration: reducedMotion ? 0 : 0.45, ease: EXPO_EASE }}
+              />
+            </div>
+          </div>
+
+          <div className="df-split-row">
+            <div className="df-split-label">
+              <span>Google Cloud Run (Failover)</span>
+              <strong className={gcpTrafficPct === 100 ? 'is-up' : ''}>
+                {gcpTrafficPct === 100
+                  ? '100% · Active'
+                  : gcpState === 'starting' || gcpState === 'healthy'
+                    ? 'Preparing...'
+                    : '0% · Standby'}
+              </strong>
+            </div>
+            <div className="df-split-track">
+              <motion.span
+                className="df-split-fill is-gcp"
+                animate={{ scaleX: gcpTrafficPct / 100 }}
+                transition={{ duration: reducedMotion ? 0 : 0.45, ease: EXPO_EASE }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="df-bento-cell-copy">
+          <h3>Instant cloud routing</h3>
+          <p>Shifts requests away from failing regions the moment health drops.</p>
+        </div>
+      </section>
+
+      {/* TILE 4 (Bottom-Center): Clear Live Domain & Health Check Readout */}
+      <section className="df-bento-cell df-bento-probe-cell">
+        <span className="df-cell-kicker">ENDPOINT &amp; DNS STATUS</span>
+
+        <div className="df-probe-box">
+          <div className="df-probe-row">
+            <span>Container Image</span>
+            <code>my-app:latest</code>
+          </div>
+          <div className="df-probe-row">
+            <span>DNS Record</span>
+            <code>{phase.active === 'gcp' ? 'A -> Global LB' : 'CNAME -> AWS ALB'}</code>
+          </div>
+          <div className="df-probe-row">
+            <span>Health Check</span>
+            <span className={`df-probe-pill ${phase.active ? 'is-ok' : ''}`}>
+              <ShieldCheck size={12} />
+              <span>{phase.active ? 'HTTP 200 OK' : 'Verifying...'}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="df-bento-cell-copy">
+          <h3>Same URL, no rebuilds</h3>
+          <p>Your custom domain stays live on the exact same container image.</p>
+        </div>
+      </section>
+    </div>
   );
 }
