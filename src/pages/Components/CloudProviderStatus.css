@@ -1,40 +1,234 @@
-.cloud-heartbeat { display:flex; align-items:center; flex-wrap:wrap; gap:12px 22px; margin-bottom:20px; padding:12px 16px; border:1px solid var(--border); border-radius:11px; background:var(--surface); }
-.cloud-heartbeat-heading { flex-shrink:0; }
-.cloud-heartbeat-heading h2 { display:flex; align-items:center; gap:7px; margin:0 0 4px; font-size:12px; font-weight:600; color:var(--text-primary); }
-.cloud-heartbeat-heading h2 svg { width:13px; height:13px; color:#60a5fa; }
-.cloud-heartbeat-summary { color:var(--text-secondary); font-size:10px; }
-.cloud-heartbeat-summary > span { color:var(--text-muted); }
-.cloud-heartbeat-grid { display:grid; flex:1; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; min-width:0; }
-.cloud-heartbeat-card { --signal:#64748b; --cloud-accent:#94a3b8; display:flex; align-items:center; gap:8px; min-width:0; padding:9px 11px; border:1px solid color-mix(in srgb,var(--cloud-accent) 25%,var(--border)); border-radius:8px; background:linear-gradient(115deg, color-mix(in srgb,var(--cloud-accent) 12%,transparent), transparent 85%), var(--background); }
-.cloud-heartbeat-aws { --cloud-accent:#ff9900; }
-.cloud-heartbeat-gcp { --cloud-accent:#4285f4; }
-.cloud-heartbeat-azure { --cloud-accent:#00b7ed; }
-.cloud-heartbeat-card.is-live { --signal:#34d399; }
-.cloud-heartbeat-card.is-outage { --signal:#fb7185; border-color:#fb71852e; }
-.cloud-heartbeat-logo { display:grid; place-items:center; flex-shrink:0; width:24px; height:24px; color:var(--text-secondary); }
-.cloud-heartbeat-logo svg { width:21px; height:21px; }
-.cloud-heartbeat-logo.brand-aws { color:#ffb454; }
-.cloud-heartbeat-logo.brand-gcp { color:#7baaff; }
-.cloud-heartbeat-logo.brand-azure { color:#62d5ed; }
-.cloud-heartbeat-card h3 { margin:0; color:var(--text-primary); font-size:11px; font-weight:600; overflow-wrap:anywhere; }
-.cloud-heartbeat-badge { display:inline-flex; align-items:center; gap:5px; margin-left:auto; color:var(--signal); font-size:10px; font-weight:500; white-space:nowrap; }
-.cloud-heartbeat-badge i { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:currentColor; }
-.is-live .cloud-heartbeat-badge i { animation:cloud-heartbeat-pulse 2s ease-out infinite; }
-.cloud-heartbeat-loading, .cloud-heartbeat-empty { display:flex; align-items:center; gap:8px; color:var(--text-secondary); font-size:11px; }
-.cloud-heartbeat-empty p { margin:0; }
-.cloud-heartbeat-error { flex-basis:100%; order:2; margin:0; color:#fcd34d; font-size:11px; line-height:1.5; }
-@keyframes cloud-heartbeat-pulse { 0% { box-shadow:0 0 0 0 #34d39940; } 70%,100% { box-shadow:0 0 0 4px #34d39900; } }
-@media(max-width:900px) {
-  .cloud-heartbeat-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; flex-basis:100%; }
-  .cloud-heartbeat-heading h2 { margin:0; }
-  .cloud-heartbeat-grid { flex-basis:100%; }
+.cloud-heartbeat {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-bottom: 22px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(17, 22, 35, 0.72), rgba(11, 14, 22, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
-@media(max-width:480px) {
-  .cloud-heartbeat { padding:12px; gap:10px; }
-  .cloud-heartbeat-grid { gap:6px; }
-  .cloud-heartbeat-card { display:grid; grid-template-columns:20px auto; justify-content:center; gap:5px; padding:8px 5px; }
-  .cloud-heartbeat-logo, .cloud-heartbeat-logo svg { width:19px; height:19px; }
-  .cloud-heartbeat-card h3 { font-size:10px; }
-  .cloud-heartbeat-badge { grid-column:1/-1; justify-content:center; margin:0; }
+
+.cloud-heartbeat-heading {
+  flex-shrink: 0;
 }
-@media(prefers-reduced-motion:reduce) { .is-live .cloud-heartbeat-badge i { animation:none; } }
+
+.cloud-heartbeat-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cloud-heartbeat-heading h2 svg {
+  width: 14px;
+  height: 14px;
+  color: var(--primary-soft);
+}
+
+.cloud-heartbeat-summary {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.cloud-heartbeat-summary > span {
+  color: var(--text-muted);
+}
+
+.cloud-heartbeat-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.cloud-heartbeat-card {
+  --signal: #64748b;
+  --cloud-accent: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--cloud-accent) 26%, var(--border));
+  border-radius: 10px;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--cloud-accent) 10%, transparent), transparent 80%),
+    rgba(6, 8, 13, 0.7);
+  transition: border-color 200ms ease, transform 200ms ease;
+}
+
+.cloud-heartbeat-card:hover {
+  border-color: color-mix(in srgb, var(--cloud-accent) 45%, var(--border));
+}
+
+.cloud-heartbeat-aws {
+  --cloud-accent: #ff9900;
+}
+
+.cloud-heartbeat-gcp {
+  --cloud-accent: #4285f4;
+}
+
+.cloud-heartbeat-azure {
+  --cloud-accent: #00b7ed;
+}
+
+.cloud-heartbeat-card.is-live {
+  --signal: #34d399;
+}
+
+.cloud-heartbeat-card.is-outage {
+  --signal: #fb7185;
+  border-color: rgba(251, 113, 133, 0.25);
+}
+
+.cloud-heartbeat-logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--text-secondary);
+}
+
+.cloud-heartbeat-logo svg {
+  width: 21px;
+  height: 21px;
+}
+
+.cloud-heartbeat-logo.brand-aws {
+  color: #ffb454;
+}
+
+.cloud-heartbeat-logo.brand-gcp {
+  color: #7baaff;
+}
+
+.cloud-heartbeat-logo.brand-azure {
+  color: #62d5ed;
+}
+
+.cloud-heartbeat-card h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cloud-heartbeat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cloud-heartbeat-badge i {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.is-live .cloud-heartbeat-badge i {
+  animation: cloud-heartbeat-pulse 2s ease-out infinite;
+}
+
+.cloud-heartbeat-loading,
+.cloud-heartbeat-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cloud-heartbeat-empty p {
+  margin: 0;
+}
+
+.cloud-heartbeat-error {
+  flex-basis: 100%;
+  order: 2;
+  margin: 0;
+  color: #fcd34d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@keyframes cloud-heartbeat-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.35);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 5px rgba(52, 211, 153, 0);
+  }
+}
+
+@media (max-width: 900px) {
+  .cloud-heartbeat-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    flex-basis: 100%;
+  }
+  .cloud-heartbeat-heading h2 {
+    margin: 0;
+  }
+  .cloud-heartbeat-grid {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .cloud-heartbeat {
+    padding: 13px;
+    gap: 10px;
+  }
+  .cloud-heartbeat-grid {
+    gap: 7px;
+  }
+  .cloud-heartbeat-card {
+    display: grid;
+    grid-template-columns: 20px auto;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 6px;
+  }
+  .cloud-heartbeat-logo,
+  .cloud-heartbeat-logo svg {
+    width: 19px;
+    height: 19px;
+  }
+  .cloud-heartbeat-card h3 {
+    font-size: 10px;
+  }
+  .cloud-heartbeat-badge {
+    grid-column: 1 / -1;
+    justify-content: center;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-live .cloud-heartbeat-badge i {
+    animation: none;
+  }
+}

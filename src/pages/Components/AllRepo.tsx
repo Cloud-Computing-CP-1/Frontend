@@ -32,7 +32,7 @@ export interface RepoItem {
     updated_at?: string;
     owner?:owner
     archived?: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 interface owner {
     login:string

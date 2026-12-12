@@ -2,51 +2,93 @@
 @import './App.css';
 
 :root {
-  /* TakeUForward-inspired Color Palette */
-  --background: #08090d;
-  --surface: #10121a;
-  --surface-secondary: #161926;
-  --surface-hover: #1a1e2c;
+  /* DeployForge Studio Design Tokens (NiceCrate-inspired visual architecture) */
+  --background: #06080d;
+  --surface: #0b0e16;
+  --surface-secondary: #111623;
+  --surface-elevated: #151b2a;
+  --surface-hover: #182032;
 
-  --border: #1d2130;
-  --border-secondary: #262c3e;
-  --border-hover: #373f58;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-secondary: rgba(255, 255, 255, 0.12);
+  --border-hover: rgba(123, 168, 255, 0.35);
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-dim: #475569;
+  --text-primary: #f5f7fc;
+  --text-secondary: #9aa7bd;
+  --text-muted: #6e7d96;
+  --text-dim: #4c5a72;
 
   --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-glow: rgba(37, 99, 235, 0.25);
+  --primary-hover: #3b82f6;
+  --primary-soft: #7ba8ff;
+  --primary-glow: rgba(37, 99, 235, 0.28);
 
   --accent-gold: #f59e0b;
   --accent-gold-light: #fbbf24;
   --accent-orange: #f97316;
   --accent-green: #22c55e;
 
-  --badge-bg: #161a26;
-  --badge-text: #60a5fa;
+  --badge-bg: rgba(37, 99, 235, 0.14);
+  --badge-text: #84b4ff;
 
-  --success: #22c55e;
-  --success-bg: rgba(34, 197, 94, 0.12);
-  --warning: #f59e0b;
+  --success: #34d399;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --warning: #fbbf24;
   --warning-bg: rgba(245, 158, 11, 0.12);
-  --error: #ef4444;
-  --error-bg: rgba(239, 68, 68, 0.12);
+  --error: #fb7185;
+  --error-bg: rgba(244, 63, 94, 0.12);
+
+  /* Typography & Motion Tokens */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+
+  --container-max: 1260px;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 180ms;
+  --duration-base: 320ms;
+  --duration-slow: 650ms;
 
   color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--background);
 }
 
 html, body {
   background-color: var(--background);
   color: var(--text-primary);
+  font-family: var(--font-sans);
   margin: 0;
   padding: 0;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Editorial utilities */
+.df-serif-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.df-mono {
+  font-family: var(--font-mono);
+}
+
+.df-glass-card {
+  background: linear-gradient(180deg, rgba(21, 27, 42, 0.72), rgba(11, 14, 22, 0.92));
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 50px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
 }
 
 /* Scrollbars */
@@ -58,14 +100,20 @@ html, body {
   background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-hover);
+  background: rgba(123, 168, 255, 0.35);
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.38);
   color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

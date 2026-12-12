@@ -1,34 +1,74 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { motion, useInView } from 'framer-motion';
-import { Activity, AlertTriangle, Check, Cloud, Pause, Play, RotateCcw, Server, ShieldCheck, SkipForward } from 'lucide-react';
-import { FaAws, FaGoogle, FaMicrosoft } from 'react-icons/fa';
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useScroll,
+  useTransform,
+} from 'framer-motion';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Zap,
+} from 'lucide-react';
+import { FaAws, FaDocker, FaGoogle } from 'react-icons/fa';
 import { demoReducer, initialDemoState, phases, providerState } from './failoverDemo';
-import type { CloudState } from './failoverDemo';
+import type { CloudState, PhaseName } from './failoverDemo';
+import { EXPO_EASE } from '../../components/motionTokens';
 import './HeroDeployment.css';
 
 const providers = [
-  { id: 'aws', name: 'AWS', icon: FaAws },
-  { id: 'gcp', name: 'Google Cloud', icon: FaGoogle },
-  { id: 'azure', name: 'Microsoft Azure', icon: FaMicrosoft },
+  {
+    id: 'aws',
+    name: 'AWS ECS',
+    subtitle: 'Fargate · Application LB',
+    region: 'ap-south-1',
+    dns: 'CNAME -> ALB',
+    icon: FaAws,
+  },
+  {
+    id: 'gcp',
+    name: 'Google Cloud Run',
+    subtitle: 'Serverless · Global LB',
+    region: 'asia-south1',
+    dns: 'A Record -> Anycast IP',
+    icon: FaGoogle,
+  },
 ] as const;
-const branches = [
-  'M300 0 V8 Q300 16 288 16 H112 Q100 16 100 26 V40',
-  'M300 0 V40',
-  'M300 0 V8 Q300 16 312 16 H488 Q500 16 500 26 V40',
-];
-const returns = [
-  'M100 0 V12 Q100 22 112 22 H288 Q300 22 300 32 V40',
-  'M300 0 V40',
-  'M500 0 V12 Q500 22 488 22 H312 Q300 22 300 32 V40',
-];
-const cloudLabels: Record<CloudState, [string, string]> = {
-  primary: ['PRIMARY', 'Application running'],
-  standby: ['STANDBY', 'Ready for failover'],
-  outage: ['OUTAGE', 'Health check failed'],
-  starting: ['STARTING', 'Starting deployment'],
-  healthy: ['HEALTHY', 'Ready for traffic'],
+
+const stateCopy: Record<CloudState, { badge: string; headline: string }> = {
+  primary: { badge: 'PRIMARY · LIVE', headline: 'Serving 100% production traffic' },
+  standby: { badge: 'STANDBY · READY', headline: 'Container image synced & pre-warmed' },
+  outage: { badge: 'UNREACHABLE', headline: 'Health checks failed · isolated' },
+  starting: { badge: 'PROVISIONING', headline: 'Pulling synced image & booting' },
+  healthy: { badge: 'HEALTHY · VERIFIED', headline: 'HTTP 200 ready for DNS switch' },
 };
-const progressLabels = ['Detect', 'Select', 'Deploy', 'Route'];
+
+const timelineSteps: { label: string; jumpPhase: PhaseName }[] = [
+  { label: 'Detect Outage', jumpPhase: 'AWS_FAILURE' },
+  { label: 'Select Cloud', jumpPhase: 'FAILOVER_TO_GCP' },
+  { label: 'Deploy Image', jumpPhase: 'GCP_STARTING' },
+  { label: 'Switch DNS', jumpPhase: 'RUNNING_GCP' },
+];
+
+const storyHeadlines: Record<PhaseName, string> = {
+  NORMAL_AWS: 'Traffic runs live on AWS ECS.',
+  AWS_FAILURE: 'Primary AWS health check drops.',
+  DETECTING_AWS_FAILURE: 'Selecting healthy standby cloud.',
+  FAILOVER_TO_GCP: 'Syncing container to Cloud Run.',
+  GCP_STARTING: 'Provisioning Google Cloud service.',
+  GCP_HEALTHY: 'Cloud Run passes HTTP 200 probe.',
+  REDIRECTING_TO_GCP: 'Shifting Cloudflare DNS route.',
+  RUNNING_GCP: 'Traffic live on Google Cloud Run.',
+  MONITORING_GCP: 'Zero downtime across cloud failover.',
+  RESET: 'Resetting two-cloud topology.',
+};
 
 function subscribeReducedMotion(onChange: () => void) {
   const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,22 +78,22 @@ function subscribeReducedMotion(onChange: () => void) {
 
 const getReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Connection({ path, state, flow }: { path: string; state: CloudState; flow: boolean }) {
-  return <g className={`failover-route is-${state}`}>
-    <path className="failover-track" d={path} vectorEffect="non-scaling-stroke" />
-    {flow && <path className="failover-particle" d={path} pathLength="100" vectorEffect="non-scaling-stroke" />}
-  </g>;
-}
-
 export default function HeroDeployment() {
   const [demo, dispatch] = useReducer(demoReducer, initialDemoState);
   const container = useRef<HTMLDivElement>(null);
-  const visible = useInView(container, { amount: .35 });
+  const visible = useInView(container, { amount: 0.2 });
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   const [pageVisible, setPageVisible] = useState(() => !document.hidden);
   const phase = phases[demo.phase];
   const stopped = demo.paused || !!reducedMotion || !visible || !pageVisible;
   const clock = useRef({ key: '', remaining: 0 });
+
+  const { scrollYProgress } = useScroll({
+    target: container,
+    offset: ['start 92%', 'start 35%'],
+  });
+  const cardScale = useTransform(scrollYProgress, [0, 1], [0.95, 1]);
+  const cardY = useTransform(scrollYProgress, [0, 1], [28, 0]);
 
   useEffect(() => {
     const onVisibility = () => setPageVisible(!document.hidden);
@@ -73,70 +113,250 @@ export default function HeroDeployment() {
     };
   }, [demo.phase, demo.replay, phase.duration, stopped]);
 
-  const transition = { duration: reducedMotion ? 0 : .25 };
-  const healthy = phase.active !== null;
+  const easeTransition = { duration: reducedMotion ? 0 : 0.35, ease: EXPO_EASE };
+  const routeBadge =
+    phase.active === 'gcp'
+      ? 'Google Cloud Run · 100% Traffic'
+      : phase.active === 'aws'
+        ? 'AWS ECS Fargate · 100% Traffic'
+        : 'Failover Cutover in Progress';
 
-  return <div ref={container} className={`failover-demo relative isolate w-full min-w-0 rounded-2xl bg-[#080A0F] text-slate-100 ${stopped ? 'is-paused' : ''}`} data-phase={demo.phase} role="group" aria-label="Simulated automatic cloud failover demo">
-    <div className="flex h-7 items-center justify-between gap-2">
-      <span className="failover-kicker flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-blue-400" /> Failover demo</span>
-      <div className="flex gap-1">
-        {reducedMotion ? <button className="failover-button" onClick={() => dispatch({ type: 'NEXT' })} aria-label="Next demo step"><SkipForward size={12} /><span>Next step</span></button>
-          : <button className="failover-button" onClick={() => dispatch({ type: 'TOGGLE_PAUSE' })} aria-label={demo.paused ? 'Resume demo' : 'Pause demo'}>{demo.paused ? <Play size={12} /> : <Pause size={12} />}<span>{demo.paused ? 'Resume' : 'Pause'}</span></button>}
-        <button className="failover-button" onClick={() => dispatch({ type: 'REPLAY' })} aria-label="Replay demo" title="Replay demo"><RotateCcw size={12} /></button>
+  return (
+    <motion.div
+      ref={container}
+      style={reducedMotion ? undefined : { scale: cardScale, y: cardY }}
+      className={`failover-demo df-showcase-deck ${stopped ? 'is-paused' : ''}`}
+      data-phase={demo.phase}
+      role="group"
+      aria-label="Interactive two-cloud failover showcase"
+    >
+      <div className="df-deck-dotgrid" aria-hidden="true" />
+
+      {/* Top Bold Editorial Story Bar */}
+      <div className="df-deck-head">
+        <div className="df-deck-story">
+          <div className="df-deck-chips">
+            <span className="df-deck-artifact-pill">
+              <FaDocker />
+              <span>my-app:latest</span>
+            </span>
+            <span className={`df-deck-phase-pill tone-${phase.tone}`}>
+              <span className="df-deck-phase-dot" />
+              <span>{phase.router}</span>
+            </span>
+          </div>
+
+          <AnimatePresence mode="wait">
+            <motion.h3
+              key={demo.phase}
+              className="df-deck-headline"
+              initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -8 }}
+              transition={easeTransition}
+            >
+              {storyHeadlines[demo.phase]}
+            </motion.h3>
+          </AnimatePresence>
+
+          <p className="df-deck-subline">{phase.notice}</p>
+        </div>
+
+        <div className="df-deck-btn-group">
+          {demo.phase === 'NORMAL_AWS' && !reducedMotion && (
+            <button
+              type="button"
+              className="df-deck-pill-cta"
+              onClick={() => dispatch({ type: 'NEXT' })}
+            >
+              <Zap size={14} />
+              <span>Simulate outage</span>
+            </button>
+          )}
+
+          {reducedMotion ? (
+            <button
+              type="button"
+              className="failover-button"
+              onClick={() => dispatch({ type: 'NEXT' })}
+              aria-label="Next demo step"
+            >
+              <SkipForward size={14} />
+              <span>Next step</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="failover-button"
+              onClick={() => dispatch({ type: 'TOGGLE_PAUSE' })}
+              aria-label={demo.paused ? 'Resume demo' : 'Pause demo'}
+            >
+              {demo.paused ? <Play size={14} /> : <Pause size={14} />}
+              <span>{demo.paused ? 'Resume' : 'Pause'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="failover-button is-icon"
+            onClick={() => dispatch({ type: 'REPLAY' })}
+            aria-label="Replay demo"
+            title="Replay failover"
+          >
+            <RotateCcw size={14} />
+          </button>
+        </div>
       </div>
-    </div>
 
-    <motion.div className="failover-topology mx-auto mt-3 flex w-full flex-col items-center" initial={false} animate={{ opacity: demo.phase === 'RESET' && !reducedMotion ? .4 : 1 }} transition={transition}>
-      <div className={`failover-router relative flex flex-col items-center rounded-xl border px-3 text-center tone-${phase.tone}`}>
-        <div className="flex items-center gap-2"><span className="failover-brand-icon grid place-items-center rounded-lg"><Cloud size={20} fill="currentColor" /></span><div className="text-left"><strong className="block text-sm font-bold tracking-tight">DeployForge</strong><small className="text-[9px] text-slate-400">Multi-Cloud Router</small></div></div>
-        <motion.div key={phase.router} initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 3 }} animate={{ opacity: 1, y: 0 }} transition={transition} className="failover-router-status flex items-center justify-center gap-1.5">
-          {phase.tone === 'danger' ? <AlertTriangle size={11} /> : phase.tone === 'success' ? <Check size={11} /> : <Activity size={11} />}{phase.router}
-        </motion.div>
-        <span className="failover-router-note">{phase.notice}</span>
+      {/* Animated Live DNS Route Bridge */}
+      <div className="df-route-bridge">
+        <div className="df-route-domain">
+          <small>EDGE DOMAIN</small>
+          <strong>app.deployforge.online</strong>
+        </div>
+
+        <div className="df-route-track" aria-hidden="true">
+          <div className="df-route-line" />
+          <motion.div
+            className={`df-route-pulse ${phase.active === 'gcp' ? 'is-gcp' : phase.active === 'aws' ? 'is-aws' : 'is-switching'}`}
+            animate={{
+              x: phase.active === 'gcp' ? '100%' : phase.active === 'aws' ? '0%' : '50%',
+            }}
+            transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+          >
+            <ArrowRight size={13} />
+          </motion.div>
+        </div>
+
+        <div className={`df-route-target tone-${phase.tone}`}>
+          <small>ACTIVE TARGET</small>
+          <strong>{routeBadge}</strong>
+        </div>
       </div>
 
-      <svg className="failover-wire" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
-        {providers.map(({ id }, index) => {
+      {/* Giant Two-Cloud Showcase Cards */}
+      <div className="df-cloud-stage">
+        {providers.map(({ id, name, subtitle, region, dns, icon: Logo }) => {
           const state = providerState(demo.phase, id);
-          return <Connection key={id} path={branches[index]} state={state} flow={state === 'primary' || state === 'starting' || state === 'healthy'} />;
-        })}
-      </svg>
+          const copy = stateCopy[state];
+          const isServing = phase.active === id;
+          const justFailed = demo.phase === 'AWS_FAILURE' && id === 'aws';
 
-      <div className="grid w-full grid-cols-3">
-        {providers.map(({ id, name, icon: Logo }) => {
-          const state = providerState(demo.phase, id);
-          const [label, detail] = cloudLabels[state];
-          const justFailed = (demo.phase === 'AWS_FAILURE' && id === 'aws') || (demo.phase === 'GCP_FAILURE' && id === 'gcp');
-          return <motion.div key={id} data-cloud={id} data-status={state} className={`failover-provider relative min-w-0 rounded-xl border is-${state} ${justFailed ? 'outage-pulse' : ''}`} animate={{ borderColor: state === 'outage' ? '#a74451' : state === 'primary' ? '#427ff0' : state === 'starting' ? '#a67835' : state === 'healthy' ? '#40866d' : '#293247' }} transition={transition}>
-            <div className="flex items-center justify-between"><Logo className={`failover-logo logo-${id}`} aria-hidden="true" /><span className="failover-cloud-dot" /></div>
-            <strong className="failover-provider-name block font-semibold">{name}</strong>
-            <motion.div key={label} initial={{ opacity: reducedMotion ? 1 : .3 }} animate={{ opacity: 1 }} transition={transition}>
-              <span className="failover-cloud-status flex items-center gap-1">{state === 'outage' ? <AlertTriangle size={9} /> : state === 'primary' || state === 'healthy' ? <Check size={10} /> : <span className="h-1 w-1 rounded-full bg-current" />}{label}</span>
-              <small className="failover-cloud-detail block">{detail}</small>
+          return (
+            <motion.div
+              key={id}
+              data-cloud={id}
+              data-status={state}
+              className={`failover-provider df-cloud-showcase is-${state} ${justFailed ? 'outage-pulse' : ''}`}
+              animate={{
+                scale: isServing && !reducedMotion ? 1.01 : state === 'outage' ? 0.985 : 1,
+              }}
+              transition={easeTransition}
+            >
+              {isServing && (
+                <motion.div
+                  layoutId="df-active-cloud-halo"
+                  className="df-cloud-active-halo"
+                  transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                  aria-hidden="true"
+                />
+              )}
+
+              <div className="df-cloud-showcase-top">
+                <div className={`df-cloud-emblem logo-${id}`}>
+                  <Logo />
+                </div>
+
+                <span className="df-cloud-state-pill">
+                  {state === 'outage' ? (
+                    <AlertTriangle size={12} />
+                  ) : state === 'primary' || state === 'healthy' ? (
+                    <Check size={12} />
+                  ) : (
+                    <Activity size={12} />
+                  )}
+                  <span>{copy.badge}</span>
+                </span>
+              </div>
+
+              <div className="df-cloud-showcase-body">
+                <h4>{name}</h4>
+                <span className="df-cloud-sub">{subtitle}</span>
+
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={copy.headline}
+                    initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -6 }}
+                    transition={easeTransition}
+                    className="df-cloud-live-msg"
+                  >
+                    {copy.headline}
+                  </motion.p>
+                </AnimatePresence>
+              </div>
+
+              <div className="df-cloud-showcase-foot">
+                <span>Region · {region}</span>
+                <span>{dns}</span>
+              </div>
+
+              {state === 'starting' && (
+                <motion.div
+                  className="df-cloud-boot-bar"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: reducedMotion ? 0 : 1.35, ease: 'easeInOut' }}
+                />
+              )}
             </motion.div>
-          </motion.div>;
+          );
         })}
       </div>
 
-      <svg className="failover-wire" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
-        {providers.map(({ id }, index) => <Connection key={id} path={returns[index]} state={providerState(demo.phase, id) === 'outage' ? 'outage' : phase.active === id ? 'primary' : 'standby'} flow={phase.active === id} />)}
-      </svg>
+      {/* Interactive 4-Step Kinetic Selector Bar */}
+      <ol className="df-stage-steps" aria-label="Failover progression steps">
+        {timelineSteps.map((stepItem, index) => {
+          const done =
+            phase.step > index ||
+            (demo.phase === 'RUNNING_GCP' && index === 3) ||
+            demo.phase === 'MONITORING_GCP';
+          const current = phase.step === index && !done;
 
-      <div className="failover-app flex items-center gap-2.5 rounded-xl border px-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300"><Server size={18} /></span>
-        <div className="min-w-0"><strong className="block text-[11px] font-semibold">Application <span className="ml-1 text-[9px] font-normal text-emerald-300">● Running</span></strong><motion.small key={phase.application} initial={{ opacity: reducedMotion ? 1 : .3 }} animate={{ opacity: 1 }} transition={transition} className="block text-[9px] text-slate-400">{phase.application}</motion.small></div>
-        <ShieldCheck size={16} className="ml-auto shrink-0 text-emerald-300" />
-      </div>
-    </motion.div>
-
-    <div className={`failover-story mt-2 tone-${phase.tone}`}>
-      <div className="failover-story-text flex items-center justify-center gap-1.5" role="status" aria-live={demo.paused || reducedMotion ? 'polite' : 'off'}>
-        {healthy ? <Check size={12} /> : <Activity size={12} />}<span>{phase.message}</span>
-      </div>
-      <ol className="mt-1.5 grid grid-cols-4 gap-1" aria-label="Failover progress">
-        {progressLabels.map((label, index) => <li key={label} className={`failover-step ${phase.step >= index ? 'is-complete' : ''} ${phase.step === index ? 'is-current' : ''}`} aria-current={phase.step === index ? 'step' : undefined}><span /><small>{label}</small></li>)}
+          return (
+            <li
+              key={stepItem.label}
+              className={`failover-step df-stage-step ${done ? 'is-complete' : ''} ${current ? 'is-current' : ''}`}
+              aria-current={current ? 'step' : undefined}
+            >
+              <button
+                type="button"
+                className="df-stage-step-btn"
+                onClick={() => dispatch({ type: 'JUMP', phase: stepItem.jumpPhase })}
+              >
+                {current && (
+                  <motion.span
+                    layoutId="df-stage-step-bg"
+                    className="df-stage-step-bg"
+                    transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="df-stage-step-num">0{index + 1}</span>
+                <span className="df-stage-step-name">{stepItem.label}</span>
+              </button>
+              <div className="df-stage-step-line">
+                <motion.span
+                  initial={false}
+                  animate={{ scaleX: done ? 1 : current ? 0.65 : 0 }}
+                  transition={easeTransition}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ol>
-    </div>
-    <motion.div key={demo.phase === 'MONITORING_AZURE' ? 'resilient' : 'tagline'} initial={{ opacity: reducedMotion ? 1 : .5 }} animate={{ opacity: 1 }} transition={transition} className="failover-tagline text-center text-[10px] text-slate-400">{demo.phase === 'MONITORING_AZURE' ? 'Application remained available despite multiple cloud failures.' : <>Clouds can fail. <span className="text-slate-200">Your application stays available.</span></>}</motion.div>
-  </div>;
+    </motion.div>
+  );
 }

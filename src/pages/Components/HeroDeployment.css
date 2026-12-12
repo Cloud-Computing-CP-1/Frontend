@@ -1,78 +1,567 @@
-.failover-demo { max-width: 460px; margin-inline: auto; padding: 12px 12px 10px; line-height: 1.35; }
-.failover-demo::before { content: ''; position: absolute; inset: 35px 0 60px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 30%, #2563eb1c, transparent 65%); }
-.failover-kicker { color: #99accb; font-size: 8px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; }
-.failover-button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid #293246; border-radius: 6px; background: #121924; color: #aebdd3; font: inherit; font-size: 9px; cursor: pointer; }
-.failover-button:hover { color: white; background: #202d44; }
-.failover-button:focus-visible { outline: 2px solid #7faeff; outline-offset: 3px; }
-.failover-router { width: 212px; height: 106px; justify-content: center; border-color: #4166a1; background: linear-gradient(135deg, #1b2b46, #111b2c); box-shadow: 0 0 0 5px #4886ff06, inset 0 1px 0 #bdd5ff12, 0 10px 30px #0003; }
-.failover-brand-icon { width: 34px; height: 34px; background: linear-gradient(140deg, #5693ff, #2563eb); color: #fff; box-shadow: 0 4px 16px #2563eb40; }
-.failover-router-status { height: 20px; margin-top: 7px; font-size: 10px; color: #8eb8ff; }
-.failover-router-note { font-size: 8px; color: #98accb; }
-.failover-wire { display: block; width: 100%; height: 30px; overflow: visible; flex-shrink: 0; }
-.failover-route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.failover-track { stroke: #303e56; stroke-width: 1.2; transition: stroke .25s; }
-.failover-route.is-primary .failover-track, .failover-route.is-starting .failover-track, .failover-route.is-healthy .failover-track { stroke: #4f87e4; }
-.failover-route.is-outage .failover-track { stroke: #a44a58; }
-.failover-particle { stroke: #87b6ff; stroke-width: 2.7; stroke-dasharray: 9 91; filter: drop-shadow(0 0 3px #4b8eff); animation: failover-flow 1.8s linear infinite; }
-.failover-provider { height: 104px; margin: 0 4px; padding: 9px 9px 7px; background: linear-gradient(135deg, #172131, #101722); }
-.failover-provider::before, .failover-router::after, .failover-app::before { content: ''; position: absolute; top: -3px; left: calc(50% - 3px); width: 6px; height: 6px; border: 1px solid #637da8; border-radius: 50%; background: #112036; }
-.failover-router::after { top: auto; bottom: -3px; }
-.failover-provider.is-primary { background: linear-gradient(135deg, #1d3355, #142238); box-shadow: 0 0 18px #2563eb24; }
-.failover-provider.is-outage { background: linear-gradient(135deg, #331d28, #1c1420); }
-.failover-provider.is-starting { background: linear-gradient(135deg, #30291f, #1c1c22); }
-.failover-logo { width: 19px; height: 19px; }
-.logo-aws { color: #edb46a; }.logo-gcp { color: #b1a1f2; }.logo-azure { color: #74c8f0; }
-.failover-cloud-dot { width: 5px; height: 5px; border-radius: 50%; background: #687a94; }
-.is-primary .failover-cloud-dot, .is-healthy .failover-cloud-dot { background: #66d9a7; box-shadow: 0 0 0 3px #66d9a712; }
-.is-outage .failover-cloud-dot { background: #fb7b87; }.is-starting .failover-cloud-dot { background: #f0bd65; }
-.failover-provider-name { min-height: 27px; margin-top: 6px; font-size: 10px; line-height: 1.25; }
-.failover-cloud-status { color: #8fa2c0; font-size: 8px; font-weight: 700; letter-spacing: .5px; }
-.is-primary .failover-cloud-status, .is-healthy .failover-cloud-status { color: #85dfb7; }
-.is-outage .failover-cloud-status { color: #fb8d99; }.is-starting .failover-cloud-status { color: #f4c979; }
-.failover-cloud-detail { margin-top: 3px; font-size: 8px; color: #94a5c0; line-height: 1.3; }
-.failover-app { position: relative; height: 49px; width: 264px; max-width: 100%; border-color: #315e51; background: linear-gradient(120deg, #142820, #121e26); }
-.failover-story { height: 50px; }
-.failover-story-text { height: 16px; font-size: 9px; color: #9ab9ee; }
-.tone-danger .failover-router-status, .tone-danger .failover-story-text { color: #fb8d99; }
-.tone-warning .failover-router-status, .tone-warning .failover-story-text { color: #f4c979; }
-.tone-success .failover-router-status, .tone-success .failover-story-text { color: #85dfb7; }
-.failover-step { text-align: center; color: #7488a6; }
-.failover-step > span { display: block; height: 2px; margin-bottom: 4px; border-radius: 2px; background: #26334a; }
-.failover-step small { font-size: 8px; }
-.failover-step.is-complete > span { background: #548ced; }.failover-step.is-current { color: #adcbff; }
-.failover-tagline { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 3px; height: 28px; margin-top: 5px; }
-.failover-demo.is-paused * { animation-play-state: paused; }
-.outage-pulse { animation: failover-outage .6s ease-out; }
-@keyframes failover-flow { from { stroke-dashoffset: 109; } to { stroke-dashoffset: 9; } }
-@keyframes failover-outage { 40% { box-shadow: 0 0 0 4px #ef667c25, 0 0 20px #ef667c30; } }
+/* NiceCrate-inspired Bold Kinetic Showcase Deck for DeployForge */
+.df-showcase-deck {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 30px;
+  padding: clamp(26px, 4vw, 44px);
+  background: linear-gradient(180deg, #101625 0%, #0a0e18 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 34px 90px rgba(0, 0, 0, 0.6);
+  color: #f8fafc;
+}
 
-/* Keep the entire story above the fold, including on narrow phones. */
-.hero:has(.failover-demo) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; padding-top: 24px; padding-bottom: 42px; gap: 40px; }
-.hero > .failover-demo { align-self: start; }
-@media (min-width: 681px) and (max-width: 1000px) {
-  .hero:has(.failover-demo) { gap: 20px; }
-  .failover-demo { padding-inline: 0; }
-  .failover-provider { padding-inline: 7px; }
+.df-deck-dotgrid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(123, 168, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+  background-size: 24px 24px, 48px 48px, 48px 48px;
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, #000 35%, transparent 100%);
 }
-@media (max-width: 680px) {
-  .hero:has(.failover-demo) { padding-top: 10px; gap: 24px; }
-  .hero > .failover-demo { order: -1; align-self: center; }
-  .failover-demo { padding: 8px 0; }
-  .failover-provider { padding-inline: 6px; margin-inline: 3px; }
-  .failover-provider-name { font-size: 9px; }
-  .failover-cloud-detail { font-size: 7px; }
+
+/* Header Story Area */
+.df-deck-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
 }
-@media (max-height: 600px) {
-  .failover-demo { padding-block: 5px; }
-  .failover-topology { margin-top: 6px; }
-  .failover-router { height: 90px; }
-  .failover-wire { height: 22px; }
-  .failover-provider { height: 96px; padding-top: 7px; }
-  .failover-provider-name { min-height: 23px; }
-  .failover-story { height: 44px; }
-  .failover-tagline { margin-top: 2px; }
+
+.df-deck-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
+
+.df-deck-artifact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #dbeafe;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.df-deck-artifact-pill svg {
+  color: #60a5fa;
+  font-size: 14px;
+}
+
+.df-deck-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.15);
+  border: 1px solid rgba(123, 168, 255, 0.35);
+  color: #93c5fd;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.df-deck-phase-pill.tone-danger {
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.4);
+  color: #fda4af;
+}
+
+.df-deck-phase-pill.tone-warning {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+
+.df-deck-phase-pill.tone-success {
+  background: rgba(52, 211, 153, 0.15);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+}
+
+.df-deck-phase-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.df-deck-headline {
+  margin: 16px 0 6px;
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  color: #ffffff;
+}
+
+.df-deck-subline {
+  font-size: 14px;
+  color: #9aa7bd;
+}
+
+.df-deck-btn-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.df-deck-pill-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #ffffff;
+  background: #f8fafc;
+  color: #0b0e16;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 200ms var(--ease-expo), background 180ms ease;
+}
+
+.df-deck-pill-cta:hover {
+  transform: translateY(-2px);
+  background: #ffffff;
+}
+
+.failover-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dbeafe;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.failover-button.is-icon {
+  width: 38px;
+  padding: 0;
+}
+
+.failover-button:hover {
+  color: #ffffff;
+  background: rgba(37, 99, 235, 0.2);
+  border-color: rgba(123, 168, 255, 0.45);
+}
+
+.failover-button:focus-visible,
+.df-deck-pill-cta:focus-visible,
+.df-stage-step-btn:focus-visible {
+  outline: 2px solid #7ba8ff;
+  outline-offset: 2px;
+}
+
+/* Route Bridge Bar */
+.df-route-bridge {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  margin-top: 28px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: rgba(6, 9, 16, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.df-route-domain small,
+.df-route-target small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: #64748b;
+}
+
+.df-route-domain strong,
+.df-route-target strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.df-route-target {
+  text-align: right;
+}
+
+.df-route-target.tone-danger strong {
+  color: #fda4af;
+}
+.df-route-target.tone-warning strong {
+  color: #fcd34d;
+}
+.df-route-target.tone-success strong {
+  color: #6ee7b7;
+}
+
+.df-route-track {
+  position: relative;
+  height: 28px;
+  display: flex;
+  align-items: center;
+}
+
+.df-route-line {
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(96, 165, 250, 0.25), rgba(123, 168, 255, 0.65), rgba(52, 211, 153, 0.45));
+}
+
+.df-route-pulse {
+  position: absolute;
+  left: 0;
+  width: calc(100% - 28px);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.df-route-pulse svg {
+  width: 28px;
+  height: 28px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  border: 1px solid #93c5fd;
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.7);
+}
+
+.df-route-pulse.is-gcp svg {
+  background: #059669;
+  border-color: #6ee7b7;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.7);
+}
+
+/* Bold Two-Cloud Showcase Cards */
+.df-cloud-stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.df-cloud-showcase {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 17, 29, 0.84);
+  transition: border-color 280ms ease, opacity 280ms ease;
+}
+
+.df-cloud-showcase.is-primary {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+
+.df-cloud-showcase.is-outage {
+  border-color: rgba(244, 63, 94, 0.35);
+  opacity: 0.76;
+}
+
+.df-cloud-showcase.is-starting {
+  border-color: rgba(245, 158, 11, 0.48);
+}
+
+.df-cloud-showcase.is-healthy {
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.df-cloud-active-halo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 85% 15%,
+    rgba(37, 99, 235, 0.22) 0%,
+    rgba(37, 99, 235, 0.05) 55%,
+    transparent 85%
+  );
+  pointer-events: none;
+}
+
+.df-cloud-showcase-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.df-cloud-emblem {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 24px;
+}
+
+.logo-aws {
+  color: #f5b96b;
+}
+.logo-gcp {
+  color: #8eb8ff;
+}
+
+.df-cloud-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.is-primary .df-cloud-state-pill,
+.is-healthy .df-cloud-state-pill {
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.is-outage .df-cloud-state-pill {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.32);
+}
+
+.is-starting .df-cloud-state-pill {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+.df-cloud-showcase-body {
+  margin-top: 20px;
+}
+
+.df-cloud-showcase-body h4 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.df-cloud-sub {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #7c8ca8;
+}
+
+.df-cloud-live-msg {
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #dbeafe;
+}
+
+.is-outage .df-cloud-live-msg {
+  color: #fda4af;
+}
+.is-starting .df-cloud-live-msg {
+  color: #fcd34d;
+}
+
+.df-cloud-showcase-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #64748b;
+}
+
+.df-cloud-boot-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #f59e0b, #fcd34d);
+}
+
+/* Interactive 4-Step Kinetic Selector Bar */
+.df-stage-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.df-stage-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.df-stage-step-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+  color: #7c8ca8;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: color 180ms ease, border-color 180ms ease;
+}
+
+.df-stage-step-btn:hover {
+  color: #f8fafc;
+  border-color: rgba(123, 168, 255, 0.35);
+}
+
+.df-stage-step-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.2);
+  border: 1px solid rgba(123, 168, 255, 0.45);
+}
+
+.df-stage-step-num {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #60a5fa;
+}
+
+.df-stage-step-name {
+  position: relative;
+  z-index: 1;
+}
+
+.df-stage-step.is-current .df-stage-step-btn {
+  color: #ffffff;
+}
+
+.df-stage-step.is-complete .df-stage-step-btn {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
+.df-stage-step-line {
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.df-stage-step-line span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: #3b82f6;
+}
+
+.df-stage-step.is-complete .df-stage-step-line span {
+  background: #34d399;
+}
+
+.outage-pulse {
+  animation: df-showcase-outage 0.6s ease-out;
+}
+
+@keyframes df-showcase-outage {
+  40% {
+    box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.25);
+  }
+}
+
+@media (max-width: 860px) {
+  .df-route-bridge {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .df-route-target {
+    text-align: left;
+  }
+  .df-cloud-stage {
+    grid-template-columns: 1fr;
+  }
+  .df-stage-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .df-showcase-deck {
+    border-radius: 22px;
+    padding: 20px 16px;
+  }
+  .df-stage-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .failover-demo *, .failover-demo *::before, .failover-demo *::after { animation: none !important; transition: none !important; }
-  .failover-particle { display: none; }
+  .df-showcase-deck *,
+  .df-showcase-deck *::before,
+  .df-showcase-deck *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
