@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { UseStateContext } from "../context/AuthContext";
-import type { Project } from "../pages/project.service";
+import { isProjectDeploymentActive, type Project } from "../pages/project.service";
 
 export function UsegetProjects(enabled = true) {
   const { axiosInstance } = UseStateContext()!;
@@ -13,6 +13,13 @@ export function UsegetProjects(enabled = true) {
         throw new Error(response.data.Sendmessage || "Could not load projects.");
       }
       return response.data.responseData;
+    },
+    refetchInterval: (query) => {
+      const list = query.state.data;
+      if (Array.isArray(list) && list.some((project) => isProjectDeploymentActive(project.statuss))) {
+        return 4_000;
+      }
+      return false;
     },
   });
 }

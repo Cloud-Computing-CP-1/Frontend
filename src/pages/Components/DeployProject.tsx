@@ -27,7 +27,7 @@ export default function DeployProject({ projectId, imageId }: { projectId: strin
       <div><h2><FiCloud aria-hidden="true" />Deploy current image</h2><p>{image ? <>Deploys <strong>{image.image_tags || `Image #${image.id}`}</strong> with this project’s environment variables.</> : "Deploy your current project image to the configured cloud provider."}</p></div>
       <button type="button" className="dfw-button dfw-primary" onClick={deploy} disabled={!canDeploy || pending} aria-busy={pending}>{pending ? <FiRefreshCw className="dfw-spin" /> : <FiCloud />}{pending ? "Deploying..." : "Deploy project"}</button>
     </div>
-    {pending ? <p className="deployment-launch-message" role="status">Deploying your application. This can take a few minutes.</p>
+    {pending ? <p className="deployment-launch-message" role="status">Deployment started — provisioning container and updating live route. This can take a few minutes.</p>
       : current.isPending ? <p className="deployment-launch-message" role="status">Checking the current image...</p>
         : current.isError ? <p className="deployment-launch-message" role="alert">Could not load the current image. <button type="button" className="dfw-text-link" onClick={() => void current.refetch()}>Retry image check</button></p>
           : !image ? <p className="deployment-launch-message">Build an image before deploying this project.</p>

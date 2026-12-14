@@ -16,6 +16,20 @@ export interface Project {
   cloud_provider?: string | null;
 }
 
+export const ACTIVE_DEPLOYMENT_STATUSES = new Set([
+  "DEPLOYING",
+  "BUILDING",
+  "PENDING",
+  "STARTING",
+  "IN_PROGRESS",
+  "MIGRATING",
+  "QUEUED",
+]);
+
+export function isProjectDeploymentActive(status?: string | null) {
+  return Boolean(status && ACTIVE_DEPLOYMENT_STATUSES.has(status.trim().toUpperCase()));
+}
+
 export function projectRepository(project: Project): RepoItem {
   const url = project.repo_name.match(/^\[[^\]]+\]\((https?:\/\/[^)]+)\)$/)?.[1] || project.repo_name;
   const repoName = url.split("/").pop()?.replace(/\.git$/, "") || project.projects_name;

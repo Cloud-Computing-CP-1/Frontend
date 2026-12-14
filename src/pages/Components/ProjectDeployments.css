@@ -608,7 +608,54 @@
   align-items: flex-end;
 }
 
+.deployment-history-panel {
+  margin-top: 24px;
+}
+
+.deployment-history-timeline {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px 24px;
+}
+
+.deployment-history-entry {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  background: rgba(8, 9, 13, 0.55);
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.deployment-history-entry:hover {
+  border-color: var(--border-hover);
+  background: rgba(11, 14, 22, 0.9);
+}
+
+.deployment-history-brand[data-provider-tone="aws"] {
+  color: #ffb454;
+  border-color: rgba(255, 153, 0, 0.28);
+  background: rgba(255, 153, 0, 0.08);
+}
+
+.deployment-history-brand[data-provider-tone="gcp"] {
+  color: #93b7ff;
+  border-color: rgba(66, 133, 244, 0.28);
+  background: rgba(66, 133, 244, 0.08);
+}
+
+.deployment-history-brand[data-provider-tone="azure"] {
+  color: #67e8f9;
+  border-color: rgba(0, 183, 237, 0.28);
+  background: rgba(0, 183, 237, 0.08);
+}
+
 @media (max-width: 600px) {
+  .deployment-history-timeline {
+    padding: 16px 12px 18px;
+  }
+  .deployment-history-entry {
+    padding: 14px;
+  }
   .deployment-endpoint {
     padding: 16px;
     gap: 12px;

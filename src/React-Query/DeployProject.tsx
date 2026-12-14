@@ -38,6 +38,7 @@ export function useDeployProject(projectId: string) {
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: ["get-projects"] }),
         queryClient.invalidateQueries({ queryKey: ["project-deployments", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["project-deployment-history", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["current-project-image", projectId] }),
       ]);
     },

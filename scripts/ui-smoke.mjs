@@ -97,6 +97,35 @@ async function intercept({ requestId: id, request }) {
     if (deploymentMode === 'slow') await pause(1200);
     data = deploymentMode === 'empty' || !path.endsWith('/1') ? [] : deployments;
     if (deploymentMode === 'error') status = 503;
+  } else if (path.includes('/deploy/get-history-deployment-by-project/')) {
+    data = !path.endsWith('/1')
+      ? []
+      : [
+          {
+            id: '202',
+            deployment_instance_id: '43',
+            project_id: '1',
+            image_id: '11',
+            cloud_provider_name: 'GCP',
+            status: 'RUNNING',
+            task_definition: 'projects/deployforge/locations/asia-south1/services/df-project-1',
+            image_uri: 'registry.example.com/api-service:main-123',
+            image_tags: 'api-service-main-123',
+            image_digest: 'build-example',
+          },
+          {
+            id: '201',
+            deployment_instance_id: '41',
+            project_id: '1',
+            image_id: '11',
+            cloud_provider_name: 'AWS',
+            status: 'FAILED',
+            task_definition: 'arn:aws:ecs:ap-south-1:123456789:task-definition/df-1:12',
+            image_uri: 'registry.example.com/api-service:main-123',
+            image_tags: 'api-service-main-123',
+            image_digest: 'build-example',
+          },
+        ];
   } else if (path.includes('/get-current-ruining-image/')) data = path.endsWith('/1') ? { ...image, status_: currentImageMode === 'building' ? 'BUILDING' : 'READY', image_digest: currentImageMode === 'mismatch' ? 'different-build' : image.image_digest } : null;
   else if (path.includes('/build/image/project/')) data = path.endsWith('/1') ? [image, { ...image, id: '12', image_tags: 'previous-image' }] : [];
   else if (path.includes('/project/getenv/')) { envRequests++; data = useEmptyPipelineEnv ? savedPipelineEnv || [] : path.endsWith('/1') ? [{ key: 'NODE_ENV', value: 'production' }, { key: 'TEST_TOKEN', value: 'test-only-hidden-value' }] : []; }
@@ -230,6 +259,7 @@ try {
   await waitFor('document.querySelectorAll(".deployment-record").length === 3', 'dashboard deployment history');
   await navigate('/projects/1?tab=deployments', 'Deployment history');
   await waitFor('document.querySelectorAll(".deployment-record").length === 3', 'project deployment records');
+  await waitFor('document.querySelectorAll(".deployment-history-entry").length === 2', 'project deployment revision history');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".deployment-record")].map(item => item.dataset.deploymentId)'), ['43', '42', '41']);
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".deployment-stats strong")].map(item => item.textContent)'), ['3', '1', '1']);
   assert.equal(await evaluate(`document.querySelectorAll('.deployment-record a[href^="javascript:"]').length`), 0);

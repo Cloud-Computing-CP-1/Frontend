@@ -1,8 +1,23 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FiActivity, FiCloud, FiGrid, FiKey, FiLayers, FiMenu, FiSettings, FiX } from "react-icons/fi";
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  FiActivity,
+  FiArrowUpRight,
+  FiCloud,
+  FiGrid,
+  FiKey,
+  FiLayers,
+  FiMenu,
+  FiRefreshCw,
+  FiSettings,
+  FiX,
+} from "react-icons/fi";
 import type { AuthUser } from "../../React-Query/Auth";
+import { UsegetProjects } from "../../React-Query/GetProjects";
+import { isProjectDeploymentActive } from "../project.service";
+import { formatTimestamp } from "../workspace.utils";
 import "../Workspace.css";
 
 export type WorkspaceSection = "overview" | "projects" | "deployments" | "environment" | "settings";
@@ -19,6 +34,10 @@ export default function WorkspaceLayout({
   projectId?: string;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
+  const queryClient = useQueryClient();
+  const activeDeployCount = useIsMutating({ mutationKey: ["deploy-project"] });
+  const projectsQuery = UsegetProjects(Boolean(user?.id));
+  const [dismissedKeys, setDismissedKeys] = useState<Record<string, boolean>>({});
   const name = user?.username || user?.email || "Your workspace";
   const initials = name
     .split(" ")
@@ -26,6 +45,53 @@ export default function WorkspaceLayout({
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const pendingMutationProjectIds = new Set(
+    activeDeployCount > 0
+      ? queryClient
+          .getMutationCache()
+          .findAll({ mutationKey: ["deploy-project"], status: "pending" })
+          .map((mutation) => String(mutation.options.mutationKey?.[1] ?? ""))
+          .filter(Boolean)
+      : []
+  );
+
+  const userProjects = (projectsQuery.data || []).filter(
+    (project) => !user?.id || String(project.user_id) === String(user.id)
+  );
+
+  const activeDeployments = userProjects
+    .filter(
+      (project) =>
+        isProjectDeploymentActive(project.statuss) || pendingMutationProjectIds.has(String(project.id))
+    )
+    .map((project) => ({
+      id: String(project.id),
+      key: `${project.id}:${project.updated_at || project.statuss}`,
+      name: project.projects_name,
+      provider: project.cloud_provider || "Cloud provider",
+      status: pendingMutationProjectIds.has(String(project.id))
+        ? "DEPLOYING"
+        : project.statuss.toUpperCase(),
+      startedAt: project.updated_at || project.created_at,
+    }))
+    .filter((item) => !dismissedKeys[item.key]);
+
+  for (const pendingId of pendingMutationProjectIds) {
+    if (!activeDeployments.some((item) => item.id === pendingId)) {
+      const key = `${pendingId}:pending`;
+      if (!dismissedKeys[key]) {
+        activeDeployments.push({
+          id: pendingId,
+          key,
+          name: `Project #${pendingId}`,
+          provider: "Cloud provider",
+          status: "DEPLOYING",
+          startedAt: new Date().toISOString(),
+        });
+      }
+    }
+  }
 
   useEffect(() => () => {
     document.body.style.overflow = "";
@@ -162,7 +228,49 @@ export default function WorkspaceLayout({
         </div>
       </dialog>
       <main id="workspace-content" className="dfw-main">
-        <div className="dfw-content">{children}</div>
+        <div className="dfw-content">
+          <AnimatePresence>
+            {activeDeployments.length > 0 && (
+              <div className="dfw-deploy-notices" role="status" aria-live="polite" aria-label="Active deployment notifications">
+                {activeDeployments.map((item) => (
+                  <motion.div
+                    key={item.key}
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    className="dfw-deploy-notice"
+                    data-deploying-project={item.id}
+                  >
+                    <span className="dfw-deploy-notice-icon">
+                      <FiRefreshCw className="dfw-spin" aria-hidden="true" />
+                    </span>
+                    <div className="dfw-deploy-notice-body">
+                      <strong>Deployment started for {item.name}</strong>
+                      <span>
+                        {item.provider} · Status: {item.status} · Started{" "}
+                        {item.startedAt ? formatTimestamp(item.startedAt) : "just now"} · In progress
+                      </span>
+                    </div>
+                    <div className="dfw-deploy-notice-actions">
+                      <Link className="dfw-deploy-notice-link" to={`/projects/${item.id}?tab=deployments`}>
+                        View status <FiArrowUpRight aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        className="dfw-deploy-notice-dismiss"
+                        aria-label={`Dismiss deployment notification for ${item.name}`}
+                        onClick={() => setDismissedKeys((prev) => ({ ...prev, [item.key]: true }))}
+                      >
+                        <FiX aria-hidden="true" />
+                      </button>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </AnimatePresence>
+          {children}
+        </div>
       </main>
     </div>
   );
